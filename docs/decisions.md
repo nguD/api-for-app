@@ -168,3 +168,10 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   additive, script de retour arrière manuel dans `drizzle/down/`). Les thèmes IA reçoivent toujours `Autres`, même si l'IA en propose une autre.
 - **Corps tolérants** : les champs inconnus d'un corps JSON sont ignorés (une future version de l'appli peut en ajouter sans casser la synchronisation).
 - **Clé Anthropic** : saisie en silence par `scripts/set-secret.sh` (comme Bunny), jamais en argument, jamais dans git ni dans un chat.
+- **Politique de confidentialité servie par l'API** (`GET /confidentialite`) plutôt qu'un site séparé : une seule URL stable, HTML
+  embarqué dans l'image (aucun fichier à héberger), texte généré à partir de l'état réel du serveur (paragraphe IA selon la clé
+  Anthropic). Elle n'est publiée que si `PRIVACY_CONTACT_EMAIL` est défini : pas de politique sans contact. Responsable = identité
+  publique de l'entreprise (SIREN 514993732). Le texte dit explicitement : IP dans les logs techniques (rotation 30 Mo), Google Fonts
+  chargées à l'exécution par l'appli (IP transmise à Google, à retirer quand les polices seront embarquées), sauvegardes jusqu'à ~5 semaines.
+- **Non couvert** : pas de purge automatique des profils inactifs (la CNIL attend une durée de conservation) ; l'emplacement du
+  datacenter IONOS n'est pas indiqué ; pas de sauvegarde hors serveur. Texte rédigé sans avis juridique : à relire.

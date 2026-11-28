@@ -212,3 +212,12 @@ Penser aussi à une **limite de dépense mensuelle** dans la console Anthropic.
 
 **Confidentialité** : l'email n'est jamais dans l'URL ni dans les logs de l'API ; Caddy n'a pas de journal d'accès activé
 (ne pas en ajouter pour ce site : il enregistrerait l'en-tête `X-User-Email`).
+
+**Page de confidentialité** (`https://api.mosaik.ahua.fr/confidentialite`, HTML statique servi par l'API, sans cookie) :
+exigée par Google Play (email collecté), à donner dans la fiche Play et dans l'écran de consentement de l'appli.
+Elle n'est publiée (sinon 404) que si `PRIVACY_CONTACT_EMAIL` est dans `/srv/projects/mosaik/.env` (adresse publique, pas un secret),
+puis `docker compose up -d --force-recreate`. Le texte vient de `src/privacy.ts` : identité du responsable (registre public SIREN
+514993732), données réellement collectées, durées (sauvegardes 7 quotidiennes + 4 hebdomadaires + 5 avant déploiement, logs 30 Mo),
+droits. Le paragraphe sur l'IA suit la présence de `ANTHROPIC_API_KEY` ; le passage sur Google Fonts est à retirer
+(`APP_LOADS_GOOGLE_FONTS = false`) quand l'appli embarquera ses polices. **À mettre à jour (texte + date `PRIVACY_UPDATED`) dès
+qu'une nouvelle donnée est collectée, qu'un service tiers est ajouté ou qu'une durée de conservation change.**

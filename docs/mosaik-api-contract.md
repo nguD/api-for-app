@@ -122,7 +122,7 @@ Play et le RGPD.
   `X-Profile-Token`, sans changer le reste du contrat.
 - L'email n'est jamais écrit dans les logs de l'API ni dans ceux du proxy ; il n'est pas dans l'URL.
 - Sauvegarde quotidienne de la base du serveur (les résultats n'existent nulle part ailleurs une fois l'email lié).
-- Une politique de confidentialité en ligne reste à publier pour Google Play (email collecté, finalité, durée, suppression).
+- Politique de confidentialité publiée : `GET https://api.mosaik.ahua.fr/confidentialite` (page HTML publique, hors `/api/v1`, aucun JSON, aucune authentification). C'est l'URL à renseigner dans la fiche Google Play et à lier depuis l'écran de consentement de l'appli.
 
 ## Historique
 
@@ -130,3 +130,4 @@ Play et le RGPD.
 |---|---|---|
 | v1 | 28 novembre 2026 | 7 routes du contrat d'origine, exactement : 3 thèmes, 4 profil/résultats. Plus `GET /health` (supervision, hors `/api/v1`). |
 | v1.1 | 28 novembre 2026 | **103 thèmes** et champ **`category`** ajouté à `GET /themes` (chaque entrée) et `GET /themes/{id}`. Rétrocompatible : aucune route ni format existant modifié, un champ en plus. Les thèmes IA ont `category` = `Autres`. |
+| v1.2 | 28 novembre 2026 | Page publique `GET /confidentialite` (politique de confidentialité, HTML). Aucune route `/api/v1` ni format modifié. |
