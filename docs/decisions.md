@@ -178,7 +178,8 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   journal = seulement le nombre supprimé. Activité = création du profil ou dernière partie enregistrée (horloge du serveur) :
   lire son historique ne compte pas (pas de colonne « dernière connexion », donc aucune migration ni écriture à la lecture).
   La page `/confidentialite` annonce la valeur réellement configurée. Pas de changement de contrat.
-- **Hébergement** : la page dit « Union européenne » (IONOS SE, bloc d'adresses IONOS Cloud FR/DE). À corriger dans `src/privacy.ts`
-  si le datacenter choisi à la commande est ailleurs (vérifiable dans le panneau IONOS).
+- **Hébergement** : la page dit « centre de calcul situé en Europe » (IONOS, confirmé par le propriétaire dans le panneau IONOS).
+  Ne pas écrire « Union européenne » ni un pays tant que le pays exact n'est pas confirmé (Europe peut inclure le Royaume-Uni) :
+  le préciser dans `src/privacy.ts` quand il est connu.
 - **Non couvert** : pas de sauvegarde hors serveur (la page le dit : sauvegardes locales, rotation ~5 semaines) ; texte rédigé sans
   avis juridique : à relire.
