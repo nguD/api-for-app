@@ -121,6 +121,7 @@ Play et le RGPD.
   résultats. Compromis demandé pour la v1 ; évolution prévue : un code à 6 chiffres envoyé par email puis un en-tête
   `X-Profile-Token`, sans changer le reste du contrat.
 - L'email n'est jamais écrit dans les logs de l'API ni dans ceux du proxy ; il n'est pas dans l'URL.
+- Conservation limitée : un profil sans nouvelle partie enregistrée depuis 24 mois est supprimé automatiquement avec ses résultats (tâche interne, aucun effet sur le contrat). `DELETE /profile` reste disponible à tout moment.
 - Sauvegarde quotidienne de la base du serveur (les résultats n'existent nulle part ailleurs une fois l'email lié).
 - Politique de confidentialité publiée : `GET https://api.mosaik.ahua.fr/confidentialite` (page HTML publique, hors `/api/v1`, aucun JSON, aucune authentification). C'est l'URL à renseigner dans la fiche Google Play et à lier depuis l'écran de consentement de l'appli.
 

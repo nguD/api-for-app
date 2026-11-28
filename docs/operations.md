@@ -213,6 +213,11 @@ Penser aussi à une **limite de dépense mensuelle** dans la console Anthropic.
 **Confidentialité** : l'email n'est jamais dans l'URL ni dans les logs de l'API ; Caddy n'a pas de journal d'accès activé
 (ne pas en ajouter pour ce site : il enregistrerait l'en-tête `X-User-Email`).
 
+**Conservation des profils** : l'API supprime seule les profils sans nouvelle partie depuis `PROFILE_RETENTION_MONTHS` mois
+(24 par défaut ; `0` = jamais), 1 minute après chaque démarrage puis toutes les 24 h. Le journal (`docker compose logs api | grep purge`)
+indique seulement un nombre. Pour changer la durée : `.env` puis `docker compose up -d --force-recreate` (la page de confidentialité suit).
+Une suppression est définitive côté base ; elle sort des sauvegardes au fil de leur rotation.
+
 **Page de confidentialité** (`https://api.mosaik.ahua.fr/confidentialite`, HTML statique servi par l'API, sans cookie) :
 exigée par Google Play (email collecté), à donner dans la fiche Play et dans l'écran de consentement de l'appli.
 Elle n'est publiée (sinon 404) que si `PRIVACY_CONTACT_EMAIL` est dans `/srv/projects/mosaik/.env` (adresse publique, pas un secret),

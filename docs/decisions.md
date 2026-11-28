@@ -173,5 +173,12 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   Anthropic). Elle n'est publiée que si `PRIVACY_CONTACT_EMAIL` est défini : pas de politique sans contact. Responsable = identité
   publique de l'entreprise (SIREN 514993732). Le texte dit explicitement : IP dans les logs techniques (rotation 30 Mo), Google Fonts
   chargées à l'exécution par l'appli (IP transmise à Google, à retirer quand les polices seront embarquées), sauvegardes jusqu'à ~5 semaines.
-- **Non couvert** : pas de purge automatique des profils inactifs (la CNIL attend une durée de conservation) ; l'emplacement du
-  datacenter IONOS n'est pas indiqué ; pas de sauvegarde hors serveur. Texte rédigé sans avis juridique : à relire.
+- **Conservation limitée (RGPD)** : un profil sans nouvelle partie enregistrée depuis `PROFILE_RETENTION_MONTHS` mois (24 par défaut,
+  0 = illimitée) est supprimé avec ses résultats (cascade). Tâche interne de l'API : 1 minute après le démarrage puis toutes les 24 h,
+  journal = seulement le nombre supprimé. Activité = création du profil ou dernière partie enregistrée (horloge du serveur) :
+  lire son historique ne compte pas (pas de colonne « dernière connexion », donc aucune migration ni écriture à la lecture).
+  La page `/confidentialite` annonce la valeur réellement configurée. Pas de changement de contrat.
+- **Hébergement** : la page dit « Union européenne » (IONOS SE, bloc d'adresses IONOS Cloud FR/DE). À corriger dans `src/privacy.ts`
+  si le datacenter choisi à la commande est ailleurs (vérifiable dans le panneau IONOS).
+- **Non couvert** : pas de sauvegarde hors serveur (la page le dit : sauvegardes locales, rotation ~5 semaines) ; texte rédigé sans
+  avis juridique : à relire.
