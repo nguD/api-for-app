@@ -1,0 +1,33 @@
+> **Contexte** : l'appli Flutter « Mosaïk » est déjà écrite contre `backend/API_CONTRACT.md`. L'API correspondante est
+> maintenant développée et hébergée sur mon VPS. Ta mission : la connecter, sans réécrire l'appli. Le contrat détaillé de
+> l'API (comportement réel, codes d'erreur, limites) est collé juste après ce message.
+>
+> **Informations de connexion**
+> - URL de base : `https://api.mosaik.ahua.fr` (HTTPS valide Let's Encrypt). L'appli ajoute elle-même `/api/v1`.
+> - Au build : `flutter build appbundle --dart-define=API_BASE_URL=https://api.mosaik.ahua.fr` (idem pour `flutter run`).
+> - Aucune clé, aucun jeton, aucun mot de passe : l'API n'a pas d'authentification. L'identité d'un profil est l'email
+>   dans l'en-tête `X-User-Email` (déjà envoyé par `lib/api.dart`).
+> - **Aucun secret dans l'appli** : la clé Anthropic n'existe que sur le serveur.
+>
+> **À vérifier (sans rien changer si c'est déjà conforme)**
+> 1. `lib/config.dart` : `kApiBaseUrl` lit `API_BASE_URL` ; pas d'URL en dur, pas de `http://`.
+> 2. Android : `INTERNET` dans `AndroidManifest.xml` (build release) ; pas de `usesCleartextTraffic`.
+> 3. `lib/api.dart` : lit `error.code` et le statut ; gère `429` (trop de demandes), `503`/`404` sur
+>    `/themes/generate` (IA indisponible) ; délai de 90 s pour `/themes/generate` (la génération dure jusqu'à ~80 s).
+> 4. Le `201` de `POST /themes/generate` est bien traité comme un succès (tout `2xx` l'est) ; `POST /profile/results`
+>    renvoie `201` la 1re fois et `200` si la partie est rejouée (idempotent sur `client_id`) : les deux = succès.
+> 5. Les 3 thèmes du serveur ont les mêmes `id` que `assets/themes_seed.json` (`fin`, `taf`, `maigrir`) : le secours
+>    hors ligne reste cohérent.
+>
+> **Test de bout en bout** (contre la vraie API) : lancer l'appli avec `--dart-define=API_BASE_URL=https://api.mosaik.ahua.fr`,
+> puis : liste des thèmes → jouer « La fin du monde » → lier un email avec consentement → vérifier que la partie remonte
+> dans l'historique (`GET /profile/results`) et que le score affiché est celui du serveur → rejouer l'envoi (pas de
+> doublon) → générer un thème sur mesure → supprimer le profil depuis l'appli (tout disparaît).
+> Utilise une adresse de test, pas une vraie adresse personnelle.
+>
+> **Règles**
+> - Ne modifie pas le contrat. Si tu penses qu'il manque une route ou un champ, propose-le d'abord.
+> - Le score est recalculé par le serveur : l'appli peut afficher le sien tout de suite, mais celui du serveur fait foi
+>   après synchronisation.
+> - Ne mets jamais d'email dans les logs ni dans l'URL.
+> - Avant publication Google Play : politique de confidentialité en ligne (email collecté, finalité, durée, suppression).

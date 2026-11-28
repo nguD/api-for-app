@@ -142,3 +142,22 @@ Détail d'usage dans `docs/operations.md`. Décisions :
 - Anti-bruit : 2 échecs consécutifs avant alerte, un e-mail par incident, rappel à 12 h, e-mail de rétablissement.
 - Planification par timers systemd (pas cron) : `Persistent=true` rattrape une sauvegarde manquée si le VPS était
   éteint, journalisation dans journald, fuseau explicite `Europe/Paris`.
+
+## Projet Mosaïk (28 novembre 2026)
+
+- **Deuxième projet de la plateforme** : base `mosaik`, rôle `mosaik_app`, domaine `api.mosaik.ahua.fr`, conteneur `mosaik-api`,
+  créé par `create-project.sh` comme `tenue`. Code dans son propre dépôt (`projects/mosaik-api`, ignoré par le dépôt d'infra).
+- **Caddy au lieu de nginx** : le contrat d'origine mentionnait nginx + Let's Encrypt ; la plateforme utilise Caddy (HTTPS
+  Let's Encrypt automatique), c'est équivalent pour l'appli. `X-User-Email` n'est pas journalisé car Caddy n'a pas de journal d'accès.
+- **Délai de Caddy** : `create-project.sh --response-timeout` (défaut 30 s, **100 s** pour Mosaïk) : la génération IA dure
+  jusqu'à ~80 s et l'appli attend 90 s. Le serveur plafonne chaque essai IA à 45 s et le total à 80 s.
+- **Le contrat est suivi à la lettre** : 7 routes (3 thèmes, 4 profil/résultats) sous `/api/v1`, plus `GET /health` (supervision).
+  Précisions ajoutées là où le contrat laissait un choix, documentées dans `docs/mosaik-api-contract.md` : format d'erreur
+  `{"error":{"code","message"}}` avec des codes stables ; `POST /themes/generate` répond `201` ; `theme_not_found` (404) pour un
+  thème inconnu dans un résultat ; `GET /profile/results` d'un email sans profil renvoie une liste vide (on ne révèle pas
+  l'existence d'un email) ; `score_pct` arrondi puis seuils sur le score arrondi ; thème IA : `description` vide.
+- **Garde-fous de coût en plus du contrat** (la génération coûte de l'argent) : plafond global de 300 générations/jour et 3
+  simultanées, réglables dans le `.env`. Le contrat ne demande que 5/heure/IP.
+- **Seed non destructif** (`deploy.sh --seed`) : un thème déjà en base n'est jamais modifié, les textes corrigés sont conservés.
+- **Corps tolérants** : les champs inconnus d'un corps JSON sont ignorés (une future version de l'appli peut en ajouter sans casser la synchronisation).
+- **Clé Anthropic** : saisie en silence par `scripts/set-secret.sh` (comme Bunny), jamais en argument, jamais dans git ni dans un chat.

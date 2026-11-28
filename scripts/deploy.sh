@@ -2,8 +2,10 @@
 #
 # deploy.sh — déploie (ou met à jour) l'API d'un projet, avec retour arrière automatique.
 #
-# Usage : deploy.sh <projet> [--migrate] [--no-pull]
+# Usage : deploy.sh <projet> [--migrate] [--seed] [--no-pull]
 #   --migrate   applique les migrations Drizzle (node dist/db/migrate.js) AVANT de basculer.
+#   --seed      après les migrations, lance le remplissage initial du projet (node dist/db/seed.js) : il doit être
+#               idempotent et non destructif (ex : thèmes de Mosaïk). Sans effet utile si le projet n'a pas de seed.
 #   --no-pull   ne fait pas de git pull (code déjà copié dans app/, ex : rsync).
 #
 # Déroulé :
@@ -21,14 +23,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-usage() { sed -n '3,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '3,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 
 NAME="${1:-}"; [[ -n "$NAME" && "$NAME" != -* ]] || usage
 shift
-MIGRATE=0; PULL=1
+MIGRATE=0; SEED=0; PULL=1
 while (($#)); do
   case "$1" in
     --migrate) MIGRATE=1; shift ;;
+    --seed)    SEED=1; shift ;;
     --no-pull) PULL=0; shift ;;
     -h|--help) usage ;;
     *) usage ;;
@@ -82,6 +85,12 @@ if [[ $MIGRATE -eq 1 ]]; then
   log "Migrations (nouvelle image, ancienne version toujours en ligne)"
   pcompose "$NAME" "$TAG" run --rm --no-deps api node dist/db/migrate.js \
     || die "Migration échouée : rien n'a été basculé, la version $PREV reste en ligne. Sauvegarde de sécurité : $BACKUP_DIR/predeploy/$NAME/"
+fi
+
+if [[ $SEED -eq 1 ]]; then
+  log "Remplissage initial (seed idempotent, nouvelle image)"
+  pcompose "$NAME" "$TAG" run --rm --no-deps api node dist/db/seed.js \
+    || die "Seed échoué : rien n'a été basculé, la version ${PREV:-aucune} reste en ligne."
 fi
 
 # --------------------------------------------------------------------------

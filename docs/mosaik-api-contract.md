@@ -1,0 +1,129 @@
+# CONTRAT API Mosaïk (v1) : API pour l'application Flutter
+
+Ce document décrit ce que l'API de production fait **réellement**. Il suit `API_CONTRACT.md` du projet appli (que
+l'appli Flutter respecte déjà) et précise tous les points que ce contrat laissait ouverts. Rien ici ne contredit le
+contrat d'origine : si l'appli lui est conforme, elle fonctionne sans modification.
+
+- **URL de base** : `https://api.mosaik.ahua.fr/api/v1` (HTTPS obligatoire, JSON UTF-8).
+- **Au build de l'appli** : `--dart-define=API_BASE_URL=https://api.mosaik.ahua.fr` (l'appli ajoute `/api/v1`).
+- **Pas d'authentification** : l'identité d'un profil est l'email envoyé dans l'en-tête `X-User-Email`.
+- **Code** : dépôt `projects/mosaik-api` (Fastify, Zod, Drizzle, PostgreSQL 17). Le serveur **recalcule le score** à partir
+  des réponses ; la clé `ANTHROPIC_API_KEY` n'existe que sur le serveur.
+
+## Conventions
+
+| Sujet | Règle |
+|---|---|
+| Erreurs | statut HTTP + `{"error":{"code":"...","message":"..."}}`. L'appli lit `status` et `code`. Le `message` est en français, générique, sans donnée personnelle. Certains codes ajoutent des champs **dans** `error` (voir plus bas). |
+| Dates | ISO 8601 UTC **sans millisecondes** dans les réponses : `2026-11-28T15:04:05Z`. En entrée (`played_at`) : tout ISO 8601 avec `Z` ou un décalage, avec ou sans fraction (Dart envoie des microsecondes : accepté). |
+| Email | `X-User-Email` : espaces autour retirés, **minuscules**, `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`, 254 caractères max. Absent, répété ou invalide : `400 invalid_email`. Jamais dans l'URL, jamais dans les logs. |
+| Corps | JSON, 100 Ko max (`413 payload_too_large` au-delà). Les champs inconnus sont ignorés. |
+| Limites de débit | `429 rate_limited` + en-tête `Retry-After` (secondes) + `error.retry_after_seconds`. |
+
+### Codes d'erreur
+
+| Statut | `error.code` | Quand |
+|---|---|---|
+| 400 | `invalid_email` | `X-User-Email` absent, répété ou invalide (toutes les routes `/profile*`) |
+| 400 | `validation_error` | corps invalide (+ `error.details[]` = `{path, message}`) : sujet de 3 à 60 caractères, `consent` ≠ `true`, `client_id` de 8 à 64 caractères, `played_at` invalide... |
+| 400 | `invalid_answers` | `answers` n'a pas 8 éléments, ou un indice n'est pas un entier dans les bornes des options de la question |
+| 400 | `bad_request` | JSON mal formé |
+| 404 | `not_found` | route inconnue, thème inconnu **ou inactif** (`GET /themes/{id}`) |
+| 404 | `theme_not_found` | `theme_id` inconnu dans `POST /profile/results` |
+| 409 | `consent_required` | `POST /profile/results` sans profil (faire d'abord `PUT /profile`) |
+| 413 | `payload_too_large` | corps de plus de 100 Ko |
+| 429 | `rate_limited` | limite de débit (voir ci-dessous) |
+| 502 | `ai_invalid_response` | l'IA n'a pas produit de thème valide, même après un nouvel essai |
+| 503 | `ai_unavailable` | clé IA absente, service IA en panne ou trop lent |
+| 500 | `internal_error` | erreur serveur (`error.request_id` pour retrouver la trace) |
+
+L'appli traite : `429` (trop de demandes), `503` ou `404` sur `/themes/generate` (IA indisponible), tout autre
+`4xx/5xx` = erreur générique.
+
+### Limites de débit
+
+| Portée | Limite |
+|---|---|
+| Toutes les routes | 120 requêtes / minute / IP |
+| `/profile*` | 60 requêtes / minute / IP (anti-énumération d'emails) |
+| `POST /themes/generate` | **5 générations / heure / IP** ; en plus : 300 / jour au total et 3 simultanées (garde-fous de coût, réglables côté serveur) |
+
+## Thèmes (lecture publique)
+
+### `GET /themes`
+Thèmes publics et actifs, triés par `sort_order` puis `name`.
+```json
+{ "themes": [ { "id": "fin", "name": "La fin du monde", "description": "Survie, choix et dernier horizon",
+  "axis": "Espoir", "palette": ["#1a0b1e", "#d9531e", "#ffb347", "#4a1d3a", "#2b1220"], "question_count": 8 } ] }
+```
+Thèmes de départ : `fin` (La fin du monde), `taf` (Trouver un taf), `maigrir`.
+
+### `GET /themes/{id}`
+Thème complet, y compris les thèmes IA (non listés : l'`id` sert de secret). `404 not_found` si inconnu ou inactif.
+```json
+{ "id": "fin", "name": "...", "description": "...", "axis": "Espoir", "palette": ["#1a0b1e", "..."],
+  "questions": [ { "q": "...", "options": [ { "t": "...", "s": 75 }, { "t": "...", "s": 65 } ] } ],
+  "results": { "low": { "title": "...", "text": "..." }, "mid": { "title": "...", "text": "..." }, "high": { "title": "...", "text": "..." } } }
+```
+Garanties (l'appli rejette tout thème qui y déroge) : exactement **8 questions** dans l'ordre ; **2 à 6 options** par
+question dans l'ordre (l'appli sauvegarde l'**indice** de la réponse) ; `s` entier de 0 à 100 ; `palette` de 5 couleurs
+`#rrggbb` ; `results.low|mid|high` avec `title` et `text` non vides. Un thème généré par l'IA a `description` = `""`.
+
+### `POST /themes/generate`
+Corps : `{"topic": "monter ma boîte"}` (3 à 60 caractères après suppression des espaces autour, sinon `400`).
+Le serveur appelle Claude, **valide** la réponse avec les règles ci-dessus (un seul nouvel essai si invalide), enregistre
+le thème (privé, `id` = uuid) et le renvoie comme `GET /themes/{id}`. Réponse **`201`**.
+- `502 ai_invalid_response` : JSON ou thème invalide après le nouvel essai.
+- `503 ai_unavailable` : clé absente, service IA en panne, refus ou délai dépassé.
+- `429 rate_limited` : au-delà de la limite.
+- Durée : jusqu'à ~80 s (l'appli attend 90 s ; ne pas descendre sous ce délai côté appli).
+
+## Profil et sauvegarde des thèmes faits
+
+Toutes les routes `/profile*` exigent `X-User-Email`.
+
+### `PUT /profile`
+Corps : `{"consent": true}`. Crée le profil s'il n'existe pas (consentement horodaté), sinon ne change rien.
+`400 validation_error` si `consent` n'est pas exactement `true`. Réponse `200` :
+`{"email":"moi@example.com","created_at":"2026-11-28T15:04:05Z"}` (la date de création d'origine, jamais modifiée).
+
+### `POST /profile/results`
+```json
+{ "client_id": "9f2c4a7e1b3d4c5e8a6b7c8d9e0f1a2b", "theme_id": "fin", "answers": [0, 2, 1, 0, 3, 1, 0, 4], "played_at": "2026-11-28T15:04:05Z" }
+```
+`answers[i]` = indice de la réponse choisie à la question `i`. Ordre des vérifications : email (400) → corps (400) →
+profil existant (`409 consent_required`) → thème existant (`404 theme_not_found`) → réponses (`400 invalid_answers`).
+Le serveur **recalcule** `score_pct` = moyenne des `s` choisis, arrondie (`Math.round`) ; `result_key` d'après ce score
+arrondi : `low` si < 40, `mid` si < 65, sinon `high`. Un `score_pct` ou `result_key` envoyé par le client est ignoré.
+Un thème **désactivé depuis** reste accepté (partie jouée avant la désactivation).
+
+**Idempotent sur `(email, client_id)`** : `201` la première fois, `200` ensuite avec l'enregistrement d'origine
+(rejouer avec d'autres réponses ne le modifie pas). Réponse = objet résultat :
+```json
+{ "client_id": "9f2c4a7e1b3d4c5e8a6b7c8d9e0f1a2b", "theme_id": "fin", "theme_name": "La fin du monde", "axis": "Espoir",
+  "palette": ["#1a0b1e", "#d9531e", "#ffb347", "#4a1d3a", "#2b1220"], "answers": [0, 2, 1, 0, 3, 1, 0, 4],
+  "score_pct": 58, "result_key": "mid", "result_title": "L'aube incertaine", "played_at": "2026-11-28T15:04:05Z" }
+```
+
+### `GET /profile/results`
+`{"results": [ <résultat>, ... ]}`, du plus récent (`played_at`) au plus ancien, **500 max**. Un email sans profil donne
+`200 {"results": []}` (l'API ne révèle pas si un email a un profil).
+
+### `DELETE /profile`
+Supprime le profil et **tous** ses résultats. `204`, idempotent (aussi `204` si le profil n'existe pas). Exigé par Google
+Play et le RGPD.
+
+## Sécurité et vie privée
+
+- **Sans authentification, l'email est la seule clé** : quiconque connaît l'email de quelqu'un peut lire ou supprimer ses
+  résultats. Compromis demandé pour la v1 ; évolution prévue : un code à 6 chiffres envoyé par email puis un en-tête
+  `X-Profile-Token`, sans changer le reste du contrat.
+- L'email n'est jamais écrit dans les logs de l'API ni dans ceux du proxy ; il n'est pas dans l'URL.
+- Sauvegarde quotidienne de la base du serveur (les résultats n'existent nulle part ailleurs une fois l'email lié).
+- Une politique de confidentialité en ligne reste à publier pour Google Play (email collecté, finalité, durée, suppression).
+
+## Historique
+
+| Version | Date | Contenu |
+|---|---|---|
+| v1 | 28 novembre 2026 | 7 routes du contrat d'origine, exactement : 3 thèmes, 4 profil/résultats. Plus `GET /health` (supervision, hors `/api/v1`). |

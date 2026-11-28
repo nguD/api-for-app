@@ -159,3 +159,47 @@ journalctl -u platform-healthwatch -n 50            # journal de la supervision
 scripts/healthwatch.sh --check                      # état immédiat
 tail -20 ~/.msmtp.log                               # erreurs d'envoi d'e-mail
 ```
+
+## Projet Mosaïk (`api.mosaik.ahua.fr`)
+
+API de l'appli Mosaïk (quiz en 8 couches d'image, profil par email, thèmes générés par Claude). Code dans
+`projects/mosaik-api` (dépôt séparé), contrat dans `docs/mosaik-api-contract.md`.
+
+**Première mise en service** (une fois) :
+
+1. **DNS (Gandi)** : enregistrement `A` `api.mosaik` → `31.70.169.172`. Attendre qu'il réponde : `dig +short api.mosaik.ahua.fr`.
+2. **Sur le VPS** : récupérer les scripts à jour, puis créer le projet. `--response-timeout 100s` : Caddy doit attendre la
+   génération IA (jusqu'à ~80 s) au lieu des 30 s par défaut.
+   ```bash
+   cd /srv/platform && git pull
+   scripts/create-project.sh mosaik --response-timeout 100s
+   ```
+3. **Depuis le Mac** : envoyer le code.
+   ```bash
+   cd "/Users/nguyend/Documents/Project Cursor/api-for-app-flutter/projects/mosaik-api" && rsync -av --delete --exclude node_modules --exclude dist --exclude .git --exclude '.env*' ./ ahua:/srv/projects/mosaik/app/
+   ```
+4. **Sur le VPS** : la clé Anthropic se saisit en silence, elle ne quitte jamais le serveur.
+   ```bash
+   cd /srv/platform && scripts/set-secret.sh mosaik ANTHROPIC_API_KEY
+   ```
+5. **Déployer** (sauvegarde, build, migrations, **seed** des 3 thèmes, bascule, healthcheck, retour auto si échec) :
+   ```bash
+   cd /srv/platform && scripts/deploy.sh mosaik --migrate --seed --no-pull
+   ```
+6. **Vérifier** depuis le Mac : `./tools/smoke-test.sh` (dans `projects/mosaik-api`) ; `SMOKE_GENERATE=1 ./tools/smoke-test.sh`
+   pour tester aussi la vraie génération IA (coûte quelques centimes, 1 des 5 générations horaires de l'IP).
+
+**Mises à jour** : `rsync` puis `scripts/deploy.sh mosaik --migrate --no-pull` (ajouter `--seed` ne fait rien de plus :
+le seed n'écrase jamais un thème existant). **Retour arrière** : `scripts/rollback.sh mosaik`.
+
+**Thèmes** : corriger un texte = `UPDATE` en base (jamais réordonner ni supprimer des options d'un thème déjà joué : les
+résultats stockent des indices). Changer un thème en profondeur = en créer un nouveau et passer l'ancien à `is_active = false`.
+Les thèmes IA sont privés (`is_public = false`, `source = 'ai'`) ; les lister : `docker exec postgres psql -U dbadmin -d mosaik -c "select id, name, created_at from themes where source = 'ai' order by created_at desc limit 20"`.
+
+**Coût IA** : trois protections côté serveur, réglables dans le `.env` : 5 générations/heure/IP, 300/jour au total
+(`GENERATE_PER_DAY_GLOBAL`), 3 simultanées. Pour couper la génération sans toucher au reste : retirer `ANTHROPIC_API_KEY`
+du `.env` et `docker compose up -d --force-recreate` (la route répond alors 503, le reste fonctionne).
+Penser aussi à une **limite de dépense mensuelle** dans la console Anthropic.
+
+**Confidentialité** : l'email n'est jamais dans l'URL ni dans les logs de l'API ; Caddy n'a pas de journal d'accès activé
+(ne pas en ajouter pour ce site : il enregistrerait l'en-tête `X-User-Email`).

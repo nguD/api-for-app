@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# create-project.sh <nom> [--domain api.<nom>.<domaine>] [--port 3000] [--show-password]
+# create-project.sh <nom> [--domain api.<nom>.<domaine>] [--port 3000] [--response-timeout 30s] [--show-password]
 #
 # Crée tout ce qu'il faut pour héberger une nouvelle API, isolée des autres :
 #   - réseau Docker dédié (sous-réseau fixe) auquel Caddy et Postgres sont rattachés
@@ -22,8 +22,10 @@ die()  { printf '\033[1;31m[ERREUR] %s\033[0m\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-Usage : $0 <nom> [--domain api.<nom>.<domaine>] [--port 3000] [--show-password]
-  <nom>  minuscules et chiffres, commence par une lettre, 2 à 20 caractères (ex : tenue)
+Usage : $0 <nom> [--domain api.<nom>.<domaine>] [--port 3000] [--response-timeout 30s] [--show-password]
+  <nom>               minuscules et chiffres, commence par une lettre, 2 à 20 caractères (ex : tenue)
+  --response-timeout  délai max d'attente de la réponse de l'API par Caddy (défaut 30s ; 100s pour une API
+                      qui appelle une IA, ex : mosaik)
 EOF
   exit 1
 }
@@ -33,11 +35,12 @@ EOF
 # --------------------------------------------------------------------------
 NAME="${1:-}"; [[ -n "$NAME" && "$NAME" != -* ]] || usage
 shift
-DOMAIN=""; PORT="3000"; SHOW_PASSWORD=0
+DOMAIN=""; PORT="3000"; RESPONSE_TIMEOUT="30s"; SHOW_PASSWORD=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain)        DOMAIN="${2:-}"; shift 2 ;;
     --port)          PORT="${2:-}"; shift 2 ;;
+    --response-timeout) RESPONSE_TIMEOUT="${2:-}"; shift 2 ;;
     --show-password) SHOW_PASSWORD=1; shift ;;
     *) usage ;;
   esac
@@ -45,6 +48,7 @@ done
 
 [[ "$NAME" =~ ^[a-z][a-z0-9]{1,19}$ ]] || die "Nom invalide : minuscules et chiffres uniquement, commence par une lettre (2 à 20 caractères)."
 [[ "$PORT" =~ ^[0-9]{2,5}$ ]] || die "Port invalide."
+[[ "$RESPONSE_TIMEOUT" =~ ^[0-9]{1,3}s$ ]] || die "--response-timeout invalide : un nombre de secondes suivi de s (ex : 100s)."
 case "$NAME" in
   postgres|template0|template1|infra|caddy|dbadmin|admin|root|public) die "Nom réservé : '$NAME'." ;;
 esac
@@ -157,6 +161,7 @@ render() { # render <template> : remplace les @@VARIABLES@@
   sed -e "s|@@PROJECT@@|$NAME|g" \
       -e "s|@@DOMAIN@@|$DOMAIN|g" \
       -e "s|@@PORT@@|$PORT|g" \
+      -e "s|@@RESPONSE_TIMEOUT@@|$RESPONSE_TIMEOUT|g" \
       -e "s|@@UID@@|$(id -u)|g" \
       -e "s|@@GID@@|$(id -g)|g" \
       "$1"
