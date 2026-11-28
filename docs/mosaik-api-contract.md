@@ -54,20 +54,22 @@ L'appli traite : `429` (trop de demandes), `503` ou `404` sur `/themes/generate`
 Thèmes publics et actifs, triés par `sort_order` puis `name`.
 ```json
 { "themes": [ { "id": "fin", "name": "La fin du monde", "description": "Survie, choix et dernier horizon",
-  "axis": "Espoir", "palette": ["#1a0b1e", "#d9531e", "#ffb347", "#4a1d3a", "#2b1220"], "question_count": 8 } ] }
+  "category": "Imaginaire", "axis": "Espoir", "palette": ["#1a0b1e", "#d9531e", "#ffb347", "#4a1d3a", "#2b1220"], "question_count": 8 } ] }
 ```
-Thèmes de départ : `fin` (La fin du monde), `taf` (Trouver un taf), `maigrir`.
+**103 thèmes** en base, répartis en **10 catégories** (chacune a `category` dans la liste) : Travail, Amour et amitié, Voyage,
+Imaginaire, Bien-être, Créativité, Argent et projets, Société, Famille, Défis. Les 3 premiers (`sort_order` 1 à 3) restent
+`fin`, `taf`, `maigrir`. La liste fait ~25 Ko : la charger une fois, filtrer par `category` côté appli.
 
 ### `GET /themes/{id}`
 Thème complet, y compris les thèmes IA (non listés : l'`id` sert de secret). `404 not_found` si inconnu ou inactif.
 ```json
-{ "id": "fin", "name": "...", "description": "...", "axis": "Espoir", "palette": ["#1a0b1e", "..."],
+{ "id": "fin", "name": "...", "description": "...", "category": "Imaginaire", "axis": "Espoir", "palette": ["#1a0b1e", "..."],
   "questions": [ { "q": "...", "options": [ { "t": "...", "s": 75 }, { "t": "...", "s": 65 } ] } ],
   "results": { "low": { "title": "...", "text": "..." }, "mid": { "title": "...", "text": "..." }, "high": { "title": "...", "text": "..." } } }
 ```
 Garanties (l'appli rejette tout thème qui y déroge) : exactement **8 questions** dans l'ordre ; **2 à 6 options** par
 question dans l'ordre (l'appli sauvegarde l'**indice** de la réponse) ; `s` entier de 0 à 100 ; `palette` de 5 couleurs
-`#rrggbb` ; `results.low|mid|high` avec `title` et `text` non vides. Un thème généré par l'IA a `description` = `""`.
+`#rrggbb` ; `results.low|mid|high` avec `title` et `text` non vides. `category` : texte de 1 à 30 caractères. Un thème généré par l'IA a `description` = `""` et `category` = `"Autres"` (il n'est pas listé).
 
 ### `POST /themes/generate`
 Corps : `{"topic": "monter ma boîte"}` (3 à 60 caractères après suppression des espaces autour, sinon `400`).
@@ -127,3 +129,4 @@ Play et le RGPD.
 | Version | Date | Contenu |
 |---|---|---|
 | v1 | 28 novembre 2026 | 7 routes du contrat d'origine, exactement : 3 thèmes, 4 profil/résultats. Plus `GET /health` (supervision, hors `/api/v1`). |
+| v1.1 | 28 novembre 2026 | **103 thèmes** et champ **`category`** ajouté à `GET /themes` (chaque entrée) et `GET /themes/{id}`. Rétrocompatible : aucune route ni format existant modifié, un champ en plus. Les thèmes IA ont `category` = `Autres`. |

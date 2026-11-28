@@ -16,8 +16,9 @@
 >    `/themes/generate` (IA indisponible) ; délai de 90 s pour `/themes/generate` (la génération dure jusqu'à ~80 s).
 > 4. Le `201` de `POST /themes/generate` est bien traité comme un succès (tout `2xx` l'est) ; `POST /profile/results`
 >    renvoie `201` la 1re fois et `200` si la partie est rejouée (idempotent sur `client_id`) : les deux = succès.
-> 5. Les 3 thèmes du serveur ont les mêmes `id` que `assets/themes_seed.json` (`fin`, `taf`, `maigrir`) : le secours
->    hors ligne reste cohérent.
+> 5. Les **103 thèmes** du serveur sont ceux de `assets/themes_seed.json` (mêmes `id`) : le secours hors ligne reste
+>    cohérent. `GET /themes` et `GET /themes/{id}` renvoient `category` (10 catégories) ; vérifier que les puces de
+>    filtre se construisent bien depuis ce champ quand les thèmes viennent de l'API (absent = « Autres »).
 >
 > **Test de bout en bout** (contre la vraie API) : lancer l'appli avec `--dart-define=API_BASE_URL=https://api.mosaik.ahua.fr`,
 > puis : liste des thèmes → jouer « La fin du monde » → lier un email avec consentement → vérifier que la partie remonte

@@ -5,7 +5,7 @@
 # Usage : deploy.sh <projet> [--migrate] [--seed] [--no-pull]
 #   --migrate   applique les migrations Drizzle (node dist/db/migrate.js) AVANT de basculer.
 #   --seed      après les migrations, lance le remplissage initial du projet (node dist/db/seed.js) : il doit être
-#               idempotent et non destructif (ex : thèmes de Mosaïk). Sans effet utile si le projet n'a pas de seed.
+#               idempotent, sans doublon et sans suppression (ex : 103 thèmes de Mosaïk, en une transaction). Sans effet utile si le projet n'a pas de seed.
 #   --no-pull   ne fait pas de git pull (code déjà copié dans app/, ex : rsync).
 #
 # Déroulé :

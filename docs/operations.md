@@ -189,8 +189,17 @@ API de l'appli Mosaïk (quiz en 8 couches d'image, profil par email, thèmes gé
 6. **Vérifier** depuis le Mac : `./tools/smoke-test.sh` (dans `projects/mosaik-api`) ; `SMOKE_GENERATE=1 ./tools/smoke-test.sh`
    pour tester aussi la vraie génération IA (coûte quelques centimes, 1 des 5 générations horaires de l'IP).
 
-**Mises à jour** : `rsync` puis `scripts/deploy.sh mosaik --migrate --no-pull` (ajouter `--seed` ne fait rien de plus :
-le seed n'écrase jamais un thème existant). **Retour arrière** : `scripts/rollback.sh mosaik`.
+**Mises à jour** : `rsync` puis `scripts/deploy.sh mosaik --migrate --no-pull`. **Retour arrière** : `scripts/rollback.sh mosaik`.
+Les migrations sont additives (la v1.1 ajoute la colonne `category` : l'ancienne image continue de fonctionner). Une
+sauvegarde `predeploy` de la base est faite automatiquement avant chaque déploiement.
+
+**Seed des 103 thèmes** (`--seed`, ou `docker compose run --rm --no-deps api node dist/db/seed.js`) : lit `seed/themes.json`,
+**valide chaque thème** (règles de `validate_themes.py` : en cas d'erreur, rien n'est écrit), puis écrit tout en **une
+transaction**. Relançable sans doublon : `ON CONFLICT DO UPDATE` des textes, scores, palettes, catégories et rangs ; aucune
+option n'est jamais supprimée ni réordonnée (les résultats des utilisateurs pointent sur ces positions) ; `is_active`,
+`is_public` et `source` ne sont jamais réécrits ; `profiles`, `results` et les thèmes IA ne sont pas touchés. Pour mettre à
+jour les thèmes : régénérer `seed/themes.json` dans le projet appli (`tools/merge_themes.py`, `tools/validate_themes.py`), le
+copier dans `projects/mosaik-api/seed/`, `rsync`, `deploy.sh mosaik --no-pull --seed`.
 
 **Thèmes** : corriger un texte = `UPDATE` en base (jamais réordonner ni supprimer des options d'un thème déjà joué : les
 résultats stockent des indices). Changer un thème en profondeur = en créer un nouveau et passer l'ancien à `is_active = false`.

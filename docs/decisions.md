@@ -158,6 +158,13 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   l'existence d'un email) ; `score_pct` arrondi puis seuils sur le score arrondi ; thème IA : `description` vide.
 - **Garde-fous de coût en plus du contrat** (la génération coûte de l'argent) : plafond global de 300 générations/jour et 3
   simultanées, réglables dans le `.env`. Le contrat ne demande que 5/heure/IP.
-- **Seed non destructif** (`deploy.sh --seed`) : un thème déjà en base n'est jamais modifié, les textes corrigés sont conservés.
+- **Seed des thèmes (v1.1, 103 thèmes, champ `category`)** : une seule transaction, validation préalable avec les règles de
+  `validate_themes.py` (portées en TypeScript, `src/seed-validation.ts`), `ON CONFLICT DO UPDATE` sur thèmes, questions
+  (clé `(theme_id, position)`) et options (clé `(question_id, position)`). **Aucune option n'est jamais supprimée ni
+  réordonnée.** Choix : le seed ne réécrit pas `is_active`, `is_public` ni `source` (un thème désactivé à la main le reste ;
+  un thème IA ne peut pas devenir public par erreur). Une option présente en base mais absente du fichier est conservée et signalée.
+  Un texte corrigé dans `seed/themes.json` écrase donc le texte en base à la relance : le fichier fait foi.
+- **`category`** : colonne `NOT NULL DEFAULT 'Autres'` + CHECK 1 à 30 caractères (migration versionnée `0001_theme_category`,
+  additive, script de retour arrière manuel dans `drizzle/down/`). Les thèmes IA reçoivent toujours `Autres`, même si l'IA en propose une autre.
 - **Corps tolérants** : les champs inconnus d'un corps JSON sont ignorés (une future version de l'appli peut en ajouter sans casser la synchronisation).
 - **Clé Anthropic** : saisie en silence par `scripts/set-secret.sh` (comme Bunny), jamais en argument, jamais dans git ni dans un chat.
