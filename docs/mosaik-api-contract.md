@@ -1,4 +1,4 @@
-# CONTRAT API Mosaïk (v1) : API pour l'application Flutter
+# CONTRAT API Mosaïk (v2.0) : API pour l'application Flutter
 
 Ce document décrit ce que l'API de production fait **réellement**. Il suit `API_CONTRACT.md` du projet appli (que
 l'appli Flutter respecte déjà) et précise tous les points que ce contrat laissait ouverts. Rien ici ne contredit le
@@ -6,7 +6,7 @@ contrat d'origine : si l'appli lui est conforme, elle fonctionne sans modificati
 
 - **URL de base** : `https://api.mosaik.ahua.fr/api/v1` (HTTPS obligatoire, JSON UTF-8).
 - **Au build de l'appli** : `--dart-define=API_BASE_URL=https://api.mosaik.ahua.fr` (l'appli ajoute `/api/v1`).
-- **Pas d'authentification** : l'identité d'un profil est l'email envoyé dans l'en-tête `X-User-Email`.
+- **Authentification (v2.0)** : code à 6 chiffres par e-mail, puis jeton d'appareil (`Authorization: Bearer <jeton>`). Les routes `/themes*` restent publiques. `X-User-Email` n'est plus utilisé (ignoré) quand `AUTH_REQUIRED=true` (défaut).
 - **Code** : dépôt `projects/mosaik-api` (Fastify, Zod, Drizzle, PostgreSQL 17). Le serveur **recalcule le score** à partir
   des réponses ; la clé `ANTHROPIC_API_KEY` n'existe que sur le serveur.
 
@@ -24,14 +24,18 @@ contrat d'origine : si l'appli lui est conforme, elle fonctionne sans modificati
 
 | Statut | `error.code` | Quand |
 |---|---|---|
-| 400 | `invalid_email` | `X-User-Email` absent, répété ou invalide (toutes les routes `/profile*`) |
+| 400 | `invalid_email` | adresse e-mail absente ou invalide (corps de `/profile/code` et `/profile/verify`, ou `X-User-Email` en mode dépannage) |
 | 400 | `invalid_client_id` | `DELETE /profile/results/{client_id}` avec un `client_id` de moins de 8 ou de plus de 64 caractères (vérifié après l'email) |
 | 400 | `validation_error` | corps invalide (+ `error.details[]` = `{path, message}`) : sujet de 3 à 60 caractères, `consent` ≠ `true`, `client_id` de 8 à 64 caractères, `played_at` invalide... |
 | 400 | `invalid_answers` | `answers` n'a pas 8 éléments, ou un indice n'est pas un entier dans les bornes des options de la question |
 | 400 | `bad_request` | JSON mal formé |
 | 404 | `not_found` | route inconnue, thème inconnu **ou inactif** (`GET /themes/{id}`) |
 | 404 | `theme_not_found` | `theme_id` inconnu dans `POST /profile/results` |
-| 409 | `consent_required` | `POST /profile/results` sans profil (faire d'abord `PUT /profile`) |
+| 401 | `unauthorized` | jeton absent, invalide, expiré ou révoqué (routes `/profile*` protégées) |
+| 401 | `invalid_code` | code incorrect, expiré, déjà utilisé, ou invalidé après 5 essais |
+| 409 | `consent_required` | `POST /profile/results` sans profil (refaire `/profile/code` puis `/profile/verify`) |
+| 410 | `gone` | `PUT /profile` obsolète (v2.0) |
+| 503 | `email_unavailable` | envoi du code impossible (SMTP) |
 | 413 | `payload_too_large` | corps de plus de 100 Ko |
 | 429 | `rate_limited` | limite de débit (voir ci-dessous) |
 | 502 | `ai_invalid_response` | l'IA n'a pas produit de thème valide, même après un nouvel essai |
@@ -81,14 +85,44 @@ le thème (privé, `id` = uuid) et le renvoie comme `GET /themes/{id}`. Réponse
 - `429 rate_limited` : au-delà de la limite.
 - Durée : jusqu'à ~80 s (l'appli attend 90 s ; ne pas descendre sous ce délai côté appli).
 
+## Authentification (v2.0)
+
+Flux : l'utilisateur coche le consentement → `POST /profile/code` → reçoit le code par e-mail → `POST /profile/verify` →
+stocke le `token` sur l'appareil → l'envoie en `Authorization: Bearer <token>` sur toutes les routes `/profile*` protégées.
+Pas de mot de passe. Plusieurs appareils = plusieurs jetons. « Retirer l'e-mail de cet appareil » = `DELETE /profile/session`.
+
+### `POST /profile/code`
+Corps : `{"email":"moi@example.com","consent":true}`. Génère un code à 6 chiffres (aléatoire cryptographique), l'envoie par e-mail.
+Le code est stocké **haché** (HMAC + secret serveur), valable **10 minutes**, usage unique ; un nouveau code invalide le précédent.
+Réponse **`202`** `{"expires_in":600,"resend_in":60}` — **toujours** si l'e-mail est valide, que le profil existe ou non (pas d'énumération).
+`400 invalid_email` / `validation_error` (consent ≠ true) ; `429 rate_limited` (1/min et 5/h par e-mail, 20/h par IP, plafond journalier global) ;
+`503 email_unavailable` si l'envoi échoue (indépendant de l'existence du profil).
+
+### `POST /profile/verify`
+Corps : `{"email":"moi@example.com","code":"123456"}`. Code bon → crée le profil s'il n'existe pas (`consented_at` = maintenant ;
+un profil existant conserve son `consented_at`), crée un jeton d'appareil, répond **`200`**
+`{"token":"<opaque>","email":"moi@example.com","created_at":"2026-11-29T10:00:00Z"}`.
+Code faux / expiré / déjà utilisé / invalidé après 5 essais : **`401 invalid_code`** (comparaison à temps constant).
+Le jeton (32 octets, base64url) est stocké **haché** (SHA-256) avec `created_at`, `last_used_at`, `expires_at` ;
+durée **365 jours glissants** (renouvelée à chaque usage). Plusieurs jetons actifs par e-mail (un par appareil).
+
+### `DELETE /profile/session`
+En-tête `Authorization: Bearer <token>`. Révoque **ce** jeton uniquement. **`204`** (idempotent). Sert au bouton « Retirer l'e-mail de cet appareil ».
+
+### Routes protégées
+`GET /profile/results`, `POST /profile/results`, `DELETE /profile`, `DELETE /profile/results/{client_id}` exigent
+`Authorization: Bearer <token>`. L'e-mail est déduit du jeton. Jeton absent / invalide / expiré / révoqué : **`401 unauthorized`**
+(+ en-tête `WWW-Authenticate: Bearer`). Formats de corps et de réponse **inchangés** pour le reste.
+`PUT /profile` : **`410 gone`** (obsolète). Variable `AUTH_REQUIRED` (défaut `true`) : si `false`, l'ancien mode `X-User-Email`
+seul est accepté (dépannage uniquement, avertissement dans les logs).
+
 ## Profil et sauvegarde des thèmes faits
 
 Toutes les routes `/profile*` exigent `X-User-Email`.
 
-### `PUT /profile`
-Corps : `{"consent": true}`. Crée le profil s'il n'existe pas (consentement horodaté), sinon ne change rien.
-`400 validation_error` si `consent` n'est pas exactement `true`. Réponse `200` :
-`{"email":"moi@example.com","created_at":"2026-11-28T15:04:05Z"}` (la date de création d'origine, jamais modifiée).
+### `PUT /profile` (obsolète)
+**`410 gone`** quand `AUTH_REQUIRED=true` (défaut). En mode dépannage (`AUTH_REQUIRED=false`) : ancien comportement
+(corps `{"consent":true}`, crée le profil, `200`). Préférer `POST /profile/code` + `POST /profile/verify`.
 
 ### `POST /profile/results`
 ```json
@@ -152,3 +186,4 @@ Play et le RGPD.
 | v1.1 | 28 novembre 2026 | **103 thèmes** et champ **`category`** ajouté à `GET /themes` (chaque entrée) et `GET /themes/{id}`. Rétrocompatible : aucune route ni format existant modifié, un champ en plus. Les thèmes IA ont `category` = `Autres`. |
 | v1.2 | 28 novembre 2026 | Page publique `GET /confidentialite` (politique de confidentialité, HTML). Aucune route `/api/v1` ni format modifié. |
 | v1.3 | 29 novembre 2026 | **Route ajoutée** : `DELETE /profile/results/{client_id}` (suppression d'une seule partie, `204` idempotent). Aucun format existant modifié. Colonne `profiles.last_result_at` (migration 0002, additive) : l'horloge de conservation de 24 mois ne dépend plus des résultats existants. La page `/confidentialite` ne mentionne plus Google Fonts. |
+| v2.0 | 29 novembre 2026 | **Authentification par code e-mail + jeton d'appareil** : `POST /profile/code`, `POST /profile/verify`, `DELETE /profile/session`. Routes `/profile*` protégées par `Authorization: Bearer` (**rupture** pour les anciennes versions de l'appli). `PUT /profile` → 410. Tables `auth_codes` / `profile_tokens` (migration 0003). `/themes*` inchangé. |

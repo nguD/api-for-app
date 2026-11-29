@@ -5,9 +5,12 @@
 > **Informations de connexion**
 > - URL de base : `https://api.mosaik.ahua.fr` (HTTPS valide Let's Encrypt). L'appli ajoute elle-même `/api/v1`.
 > - Au build : `flutter build appbundle --dart-define=API_BASE_URL=https://api.mosaik.ahua.fr` (idem pour `flutter run`).
-> - Aucune clé, aucun jeton, aucun mot de passe : l'API n'a pas d'authentification. L'identité d'un profil est l'email
->   dans l'en-tête `X-User-Email` (déjà envoyé par `lib/api.dart`).
-> - **Aucun secret dans l'appli** : la clé Anthropic n'existe que sur le serveur.
+> - **Authentification v2.0** : plus de `X-User-Email` seul. Flux : consentement → `POST /api/v1/profile/code`
+>   `{"email","consent":true}` → l'utilisateur saisit le code reçu → `POST /api/v1/profile/verify` `{"email","code"}` →
+>   stocker le `token` renvoyé (stockage sécurisé de l'appareil) → l'envoyer en `Authorization: Bearer <token>` sur
+>   `GET/POST/DELETE /profile*`. `DELETE /profile/session` = retirer l'e-mail de cet appareil. `PUT /profile` → 410 gone.
+> - Gérer `401 unauthorized` (refaire le parcours code) et `401 invalid_code` / `503 email_unavailable` / `429`.
+> - **Aucun secret dans l'appli** : la clé Anthropic et le secret HMAC n'existent que sur le serveur.
 >
 > **À vérifier (sans rien changer si c'est déjà conforme)**
 > 1. `lib/config.dart` : `kApiBaseUrl` lit `API_BASE_URL` ; pas d'URL en dur, pas de `http://`.

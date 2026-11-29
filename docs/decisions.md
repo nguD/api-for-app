@@ -190,3 +190,8 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   Migration 0002 additive : `profiles.last_result_at` nullable, remplie à partir des résultats existants ; avancée seulement par une
   nouvelle partie (pas par un renvoi idempotent), jamais recalculée à la suppression. L'ancienne image de l'API fonctionne avec la
   colonne en plus (rollback possible sans toucher à la base).
+- **Authentification par code e-mail (v2.0)** : pas de mot de passe (contrainte produit). Code 6 chiffres HMAC-stocké,
+  jeton d'appareil SHA-256, durée glissante 365 j. SMTP IONOS (boîte du domaine) plutôt qu'un SaaS tiers pour limiter
+  les sous-traitants ; `MAIL_DRIVER=log` interdit en production. Rupture assumée pour `/profile*` : l'appli n'est pas
+  encore publiée. `AUTH_REQUIRED=false` = filet de dépannage uniquement. Plafond global journalier d'envois (300) en plus
+  des limites du contrat, pour protéger la réputation de la boîte.

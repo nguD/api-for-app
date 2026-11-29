@@ -226,3 +226,30 @@ puis `docker compose up -d --force-recreate`. Le texte vient de `src/privacy.ts`
 droits. Le paragraphe sur l'IA suit la présence de `ANTHROPIC_API_KEY` ; la page ne mentionne plus Google Fonts
 (l'appli embarque ses polices : si un service tiers est ajouté, le dire dans la page). **À mettre à jour (texte + date `PRIVACY_UPDATED`) dès
 qu'une nouvelle donnée est collectée, qu'un service tiers est ajouté ou qu'une durée de conservation change.**
+
+### Authentification e-mail (v2.0) — variables et DNS
+
+Sur le VPS, dans `/srv/projects/mosaik/.env` (jamais coller de mots de passe dans un chat) :
+
+1. `AUTH_SECRET` : `openssl rand -hex 32` puis `scripts/set-secret.sh mosaik AUTH_SECRET`
+2. SMTP IONOS (recommandé) :
+   - `MAIL_DRIVER=smtp`
+   - `SMTP_HOST=smtp.ionos.fr` / `SMTP_PORT=587`
+   - `SMTP_USER=` adresse de la boîte (ex. `noreply@ahua.fr`)
+   - `SMTP_PASSWORD=` via `scripts/set-secret.sh mosaik SMTP_PASSWORD`
+   - `MAIL_FROM=Mosaïk <noreply@ahua.fr>` (doit être la boîte ou un alias autorisé)
+   - `MAIL_PROVIDER_NAME=IONOS`
+3. `AUTH_REQUIRED=true` (défaut). Mettre `false` seulement pour dépanner (réouvre l'ancien mode non sécurisé).
+4. Puis : `cd /srv/projects/mosaik && docker compose up -d --force-recreate`
+
+**DNS (domaine `ahua.fr` chez Gandi)** — sans ça, les codes arrivent en spam ou n'arrivent pas :
+
+| Type | Nom | Valeur | Rôle |
+|---|---|---|---|
+| MX | `@` | selon IONOS (souvent `mx00.ionos.fr` / `mx01.ionos.fr`, priorité 10/20) | réception de la boîte |
+| TXT | `@` | `v=spf1 include:_spf.perfora.net include:_spf.kundenserver.de ~all` | SPF IONOS (expéditeur autorisé) |
+| TXT | `s1-ionos._domainkey` (ou le sélecteur affiché dans le panneau IONOS → E-mail → DKIM) | clé publique DKIM fournie par IONOS | signature des messages |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:contact@ahua.fr; adkim=s; aspf=s` | politique DMARC (commencer par `p=none`, passer à `quarantine` quand les rapports sont propres) |
+
+Activer DKIM dans le panneau IONOS pour la boîte, puis recopier **exactement** le nom et la valeur TXT affichés (le sélecteur peut différer).
+Après modification DNS, attendre la propagation (souvent quelques minutes à quelques heures), puis tester avec un vrai envoi.
