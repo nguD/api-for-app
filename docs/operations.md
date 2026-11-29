@@ -223,6 +223,6 @@ exigée par Google Play (email collecté), à donner dans la fiche Play et dans 
 Elle n'est publiée (sinon 404) que si `PRIVACY_CONTACT_EMAIL` est dans `/srv/projects/mosaik/.env` (adresse publique, pas un secret),
 puis `docker compose up -d --force-recreate`. Le texte vient de `src/privacy.ts` : identité du responsable (registre public SIREN
 514993732), données réellement collectées, durées (sauvegardes 7 quotidiennes + 4 hebdomadaires + 5 avant déploiement, logs 30 Mo),
-droits. Le paragraphe sur l'IA suit la présence de `ANTHROPIC_API_KEY` ; le passage sur Google Fonts est à retirer
-(`APP_LOADS_GOOGLE_FONTS = false`) quand l'appli embarquera ses polices. **À mettre à jour (texte + date `PRIVACY_UPDATED`) dès
+droits. Le paragraphe sur l'IA suit la présence de `ANTHROPIC_API_KEY` ; la page ne mentionne plus Google Fonts
+(l'appli embarque ses polices : si un service tiers est ajouté, le dire dans la page). **À mettre à jour (texte + date `PRIVACY_UPDATED`) dès
 qu'une nouvelle donnée est collectée, qu'un service tiers est ajouté ou qu'une durée de conservation change.**

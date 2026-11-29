@@ -25,6 +25,7 @@ contrat d'origine : si l'appli lui est conforme, elle fonctionne sans modificati
 | Statut | `error.code` | Quand |
 |---|---|---|
 | 400 | `invalid_email` | `X-User-Email` absent, répété ou invalide (toutes les routes `/profile*`) |
+| 400 | `invalid_client_id` | `DELETE /profile/results/{client_id}` avec un `client_id` de moins de 8 ou de plus de 64 caractères (vérifié après l'email) |
 | 400 | `validation_error` | corps invalide (+ `error.details[]` = `{path, message}`) : sujet de 3 à 60 caractères, `consent` ≠ `true`, `client_id` de 8 à 64 caractères, `played_at` invalide... |
 | 400 | `invalid_answers` | `answers` n'a pas 8 éléments, ou un indice n'est pas un entier dans les bornes des options de la question |
 | 400 | `bad_request` | JSON mal formé |
@@ -111,6 +112,24 @@ Un thème **désactivé depuis** reste accepté (partie jouée avant la désacti
 `{"results": [ <résultat>, ... ]}`, du plus récent (`played_at`) au plus ancien, **500 max**. Un email sans profil donne
 `200 {"results": []}` (l'API ne révèle pas si un email a un profil).
 
+### `DELETE /profile/results/{client_id}` (v1.3)
+Supprime **une seule** partie du profil (clé `(email, client_id)`). Route **ajoutée** : aucune route ni format existant ne change.
+
+| | |
+|---|---|
+| Requête | `DELETE /api/v1/profile/results/{client_id}`, en-tête `X-User-Email`, **pas de corps** |
+| `client_id` | le même que celui envoyé dans `POST /profile/results` (8 à 64 caractères) |
+| `204` | email valide, **dans tous les cas** : partie supprimée, partie inexistante, ou profil inexistant. Corps vide. |
+| `400 invalid_email` | `X-User-Email` absent, répété ou invalide (vérifié en premier) |
+| `400 invalid_client_id` | `client_id` de moins de 8 ou de plus de 64 caractères |
+| `429 rate_limited` | mêmes limites que les autres routes `/profile*` (60/minute/IP) |
+
+Idempotent et sans énumération : la réponse est la même que la partie existe ou non, que le profil existe ou non ; un autre
+email ne peut pas supprimer la partie de quelqu'un d'autre (la clé est `(email, client_id)`). **Le profil n'est jamais
+supprimé**, même si c'était la dernière partie. Rejouer ensuite `POST /profile/results` avec le même `client_id` recrée la
+partie (`201`). Le `client_id` (aléatoire, sans lien avec l'email) est dans l'URL ; l'email, lui, n'y est jamais.
+La suppression ne **recule pas** l'horloge de conservation de 24 mois (voir plus bas).
+
 ### `DELETE /profile`
 Supprime le profil et **tous** ses résultats. `204`, idempotent (aussi `204` si le profil n'existe pas). Exigé par Google
 Play et le RGPD.
@@ -121,7 +140,7 @@ Play et le RGPD.
   résultats. Compromis demandé pour la v1 ; évolution prévue : un code à 6 chiffres envoyé par email puis un en-tête
   `X-Profile-Token`, sans changer le reste du contrat.
 - L'email n'est jamais écrit dans les logs de l'API ni dans ceux du proxy ; il n'est pas dans l'URL.
-- Conservation limitée : un profil sans nouvelle partie enregistrée depuis 24 mois est supprimé automatiquement avec ses résultats (tâche interne, aucun effet sur le contrat). `DELETE /profile` reste disponible à tout moment.
+- Conservation limitée : un profil sans nouvelle partie enregistrée depuis 24 mois est supprimé automatiquement avec ses résultats (tâche interne, aucun effet sur le contrat). `DELETE /profile` et `DELETE /profile/results/{client_id}` restent disponibles à tout moment. L'horloge est la colonne `profiles.last_result_at` (date de la dernière **nouvelle** partie enregistrée) : supprimer une partie, même la dernière, ne la fait jamais reculer, et un renvoi idempotent ne la fait pas avancer.
 - Sauvegarde quotidienne de la base du serveur (les résultats n'existent nulle part ailleurs une fois l'email lié).
 - Politique de confidentialité publiée : `GET https://api.mosaik.ahua.fr/confidentialite` (page HTML publique, hors `/api/v1`, aucun JSON, aucune authentification). C'est l'URL à renseigner dans la fiche Google Play et à lier depuis l'écran de consentement de l'appli.
 
@@ -132,3 +151,4 @@ Play et le RGPD.
 | v1 | 28 novembre 2026 | 7 routes du contrat d'origine, exactement : 3 thèmes, 4 profil/résultats. Plus `GET /health` (supervision, hors `/api/v1`). |
 | v1.1 | 28 novembre 2026 | **103 thèmes** et champ **`category`** ajouté à `GET /themes` (chaque entrée) et `GET /themes/{id}`. Rétrocompatible : aucune route ni format existant modifié, un champ en plus. Les thèmes IA ont `category` = `Autres`. |
 | v1.2 | 28 novembre 2026 | Page publique `GET /confidentialite` (politique de confidentialité, HTML). Aucune route `/api/v1` ni format modifié. |
+| v1.3 | 29 novembre 2026 | **Route ajoutée** : `DELETE /profile/results/{client_id}` (suppression d'une seule partie, `204` idempotent). Aucun format existant modifié. Colonne `profiles.last_result_at` (migration 0002, additive) : l'horloge de conservation de 24 mois ne dépend plus des résultats existants. La page `/confidentialite` ne mentionne plus Google Fonts. |

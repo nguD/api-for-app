@@ -20,10 +20,15 @@
 >    cohérent. `GET /themes` et `GET /themes/{id}` renvoient `category` (10 catégories) ; vérifier que les puces de
 >    filtre se construisent bien depuis ce champ quand les thèmes viennent de l'API (absent = « Autres »).
 >
+> 6. **Suppression d'une seule partie (v1.3)** : `DELETE /api/v1/profile/results/{client_id}` avec `X-User-Email`, sans corps,
+>    `client_id` = celui envoyé à `POST /profile/results`. Réponse `204` dans tous les cas où l'email est valide (partie
+>    supprimée, inexistante ou profil inexistant) : traiter tout `2xx` comme un succès. `400 invalid_client_id` si le
+>    `client_id` fait moins de 8 ou plus de 64 caractères. Ne supprime jamais le profil. Rejouer le même `client_id` recrée la partie.
+>
 > **Test de bout en bout** (contre la vraie API) : lancer l'appli avec `--dart-define=API_BASE_URL=https://api.mosaik.ahua.fr`,
 > puis : liste des thèmes → jouer « La fin du monde » → lier un email avec consentement → vérifier que la partie remonte
 > dans l'historique (`GET /profile/results`) et que le score affiché est celui du serveur → rejouer l'envoi (pas de
-> doublon) → générer un thème sur mesure → supprimer le profil depuis l'appli (tout disparaît).
+> doublon) → générer un thème sur mesure → supprimer UNE partie depuis le Profil (elle disparaît aussi du serveur) → supprimer le profil depuis l'appli (tout disparaît).
 > Utilise une adresse de test, pas une vraie adresse personnelle.
 >
 > **Règles**

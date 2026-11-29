@@ -171,15 +171,22 @@ Détail d'usage dans `docs/operations.md`. Décisions :
 - **Politique de confidentialité servie par l'API** (`GET /confidentialite`) plutôt qu'un site séparé : une seule URL stable, HTML
   embarqué dans l'image (aucun fichier à héberger), texte généré à partir de l'état réel du serveur (paragraphe IA selon la clé
   Anthropic). Elle n'est publiée que si `PRIVACY_CONTACT_EMAIL` est défini : pas de politique sans contact. Responsable = identité
-  publique de l'entreprise (SIREN 514993732). Le texte dit explicitement : IP dans les logs techniques (rotation 30 Mo), Google Fonts
-  chargées à l'exécution par l'appli (IP transmise à Google, à retirer quand les polices seront embarquées), sauvegardes jusqu'à ~5 semaines.
+  publique de l'entreprise (SIREN 514993732). Le texte dit explicitement : IP dans les logs techniques (rotation 30 Mo), sauvegardes jusqu'à ~5 semaines.
+  (La mention Google Fonts a été retirée en v1.3 : l'appli embarque ses polices, plus aucune requête vers Google.)
 - **Conservation limitée (RGPD)** : un profil sans nouvelle partie enregistrée depuis `PROFILE_RETENTION_MONTHS` mois (24 par défaut,
   0 = illimitée) est supprimé avec ses résultats (cascade). Tâche interne de l'API : 1 minute après le démarrage puis toutes les 24 h,
-  journal = seulement le nombre supprimé. Activité = création du profil ou dernière partie enregistrée (horloge du serveur) :
-  lire son historique ne compte pas (pas de colonne « dernière connexion », donc aucune migration ni écriture à la lecture).
+  journal = seulement le nombre supprimé. Activité = création du profil ou dernière nouvelle partie enregistrée (`profiles.last_result_at`, v1.3) :
+  lire son historique ne compte pas (aucune écriture à la lecture). Avant la v1.3 l'horloge était le MAX des résultats ; elle est
+  devenue une colonne pour que supprimer une partie ne fasse pas reculer la purge.
   La page `/confidentialite` annonce la valeur réellement configurée. Pas de changement de contrat.
 - **Hébergement** : la page dit « centre de calcul situé en Europe » (IONOS, confirmé par le propriétaire dans le panneau IONOS).
   Ne pas écrire « Union européenne » ni un pays tant que le pays exact n'est pas confirmé (Europe peut inclure le Royaume-Uni) :
   le préciser dans `src/privacy.ts` quand il est connu.
 - **Non couvert** : pas de sauvegarde hors serveur (la page le dit : sauvegardes locales, rotation ~5 semaines) ; texte rédigé sans
   avis juridique : à relire.
+- **Suppression d'une seule partie (v1.3)** : `DELETE /profile/results/{client_id}`, additif. `204` dans tous les cas où l'email est
+  valide (partie supprimée, inexistante, profil inexistant) : idempotent et sans énumération ; seul un `client_id` de longueur invalide
+  donne `400 invalid_client_id` (vérifié après l'email ; `POST` garde son `validation_error` d'origine). Le profil n'est jamais supprimé.
+  Migration 0002 additive : `profiles.last_result_at` nullable, remplie à partir des résultats existants ; avancée seulement par une
+  nouvelle partie (pas par un renvoi idempotent), jamais recalculée à la suppression. L'ancienne image de l'API fonctionne avec la
+  colonne en plus (rollback possible sans toucher à la base).
