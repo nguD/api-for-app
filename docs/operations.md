@@ -193,7 +193,7 @@ API de l'appli Mosaïk (quiz en 8 couches d'image, profil par email, thèmes gé
 Les migrations sont additives (la v1.1 ajoute la colonne `category` : l'ancienne image continue de fonctionner). Une
 sauvegarde `predeploy` de la base est faite automatiquement avant chaque déploiement.
 
-**Seed des 103 thèmes** (`--seed`, ou `docker compose run --rm --no-deps api node dist/db/seed.js`) : lit `seed/themes.json`,
+**Seed des 303 thèmes** (`--seed`, ou `docker compose run --rm --no-deps api node dist/db/seed.js`) : lit `seed/themes.json`,
 **valide chaque thème** (règles de `validate_themes.py` : en cas d'erreur, rien n'est écrit), puis écrit tout en **une
 transaction**. Relançable sans doublon : `ON CONFLICT DO UPDATE` des textes, scores, palettes, catégories et rangs ; aucune
 option n'est jamais supprimée ni réordonnée (les résultats des utilisateurs pointent sur ces positions) ; `is_active`,

@@ -61,7 +61,7 @@ Thèmes publics et actifs, triés par `sort_order` puis `name`.
 { "themes": [ { "id": "fin", "name": "La fin du monde", "description": "Survie, choix et dernier horizon",
   "category": "Imaginaire", "axis": "Espoir", "palette": ["#1a0b1e", "#d9531e", "#ffb347", "#4a1d3a", "#2b1220"], "question_count": 8 } ] }
 ```
-**103 thèmes** en base, répartis en **10 catégories** (chacune a `category` dans la liste) : Travail, Amour et amitié, Voyage,
+**303 thèmes** en base, répartis en **10 catégories** (chacune a `category` dans la liste) : Travail, Amour et amitié, Voyage,
 Imaginaire, Bien-être, Créativité, Argent et projets, Société, Famille, Défis. Les 3 premiers (`sort_order` 1 à 3) restent
 `fin`, `taf`, `maigrir`. La liste fait ~25 Ko : la charger une fois, filtrer par `category` côté appli.
 
@@ -189,3 +189,4 @@ Play et le RGPD.
 | v1.3 | 29 novembre 2026 | **Route ajoutée** : `DELETE /profile/results/{client_id}` (suppression d'une seule partie, `204` idempotent). Aucun format existant modifié. Colonne `profiles.last_result_at` (migration 0002, additive) : l'horloge de conservation de 24 mois ne dépend plus des résultats existants. La page `/confidentialite` ne mentionne plus Google Fonts. |
 | v2.0 | 29 novembre 2026 | **Authentification par code e-mail + jeton d'appareil** : `POST /profile/code`, `POST /profile/verify`, `DELETE /profile/session`. Routes `/profile*` protégées par `Authorization: Bearer` (**rupture** pour les anciennes versions de l'appli). `PUT /profile` → 410. Tables `auth_codes` / `profile_tokens` (migration 0003). `/themes*` inchangé. |
 | v2.1 | 29 novembre 2026 | Politique de confidentialité : publicité AdMob + consentement UMP ; polices embarquées (pas de Google Fonts) ; expéditeur des codes `no-reply@ahua.fr`. **Aucun format `/api/v1` modifié.** |
+| v2.2 | 29 novembre 2026 | Seed éditorial porté à **303 thèmes** (toujours 10 catégories, mêmes routes et mêmes formats JSON). Aucune autre modification de contrat. |

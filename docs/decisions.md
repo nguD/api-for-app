@@ -158,7 +158,7 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   l'existence d'un email) ; `score_pct` arrondi puis seuils sur le score arrondi ; thème IA : `description` vide.
 - **Garde-fous de coût en plus du contrat** (la génération coûte de l'argent) : plafond global de 300 générations/jour et 3
   simultanées, réglables dans le `.env`. Le contrat ne demande que 5/heure/IP.
-- **Seed des thèmes (v1.1, 103 thèmes, champ `category`)** : une seule transaction, validation préalable avec les règles de
+- **Seed des thèmes (303 thèmes, champ `category`)** : une seule transaction, validation préalable avec les règles de
   `validate_themes.py` (portées en TypeScript, `src/seed-validation.ts`), `ON CONFLICT DO UPDATE` sur thèmes, questions
   (clé `(theme_id, position)`) et options (clé `(question_id, position)`). **Aucune option n'est jamais supprimée ni
   réordonnée.** Choix : le seed ne réécrit pas `is_active`, `is_public` ni `source` (un thème désactivé à la main le reste ;

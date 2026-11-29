@@ -19,7 +19,7 @@
 >    `/themes/generate` (IA indisponible) ; délai de 90 s pour `/themes/generate` (la génération dure jusqu'à ~80 s).
 > 4. Le `201` de `POST /themes/generate` est bien traité comme un succès (tout `2xx` l'est) ; `POST /profile/results`
 >    renvoie `201` la 1re fois et `200` si la partie est rejouée (idempotent sur `client_id`) : les deux = succès.
-> 5. Les **103 thèmes** du serveur sont ceux de `assets/themes_seed.json` (mêmes `id`) : le secours hors ligne reste
+> 5. Les **303 thèmes** du serveur sont ceux de `assets/themes_seed.json` (mêmes `id`) : le secours hors ligne reste
 >    cohérent. `GET /themes` et `GET /themes/{id}` renvoient `category` (10 catégories) ; vérifier que les puces de
 >    filtre se construisent bien depuis ce champ quand les thèmes viennent de l'API (absent = « Autres »).
 >
