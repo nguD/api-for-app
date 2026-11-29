@@ -191,7 +191,7 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   nouvelle partie (pas par un renvoi idempotent), jamais recalculée à la suppression. L'ancienne image de l'API fonctionne avec la
   colonne en plus (rollback possible sans toucher à la base).
 - **Authentification par code e-mail (v2.0)** : pas de mot de passe (contrainte produit). Code 6 chiffres HMAC-stocké,
-  jeton d'appareil SHA-256, durée glissante 365 j. SMTP IONOS (boîte du domaine) plutôt qu'un SaaS tiers pour limiter
+  jeton d'appareil SHA-256, durée glissante 365 j. SMTP Gandi (là où sont déjà les MX/SPF de ahua.fr) plutôt qu'IONOS ou un SaaS tiers pour limiter
   les sous-traitants ; `MAIL_DRIVER=log` interdit en production. Rupture assumée pour `/profile*` : l'appli n'est pas
   encore publiée. `AUTH_REQUIRED=false` = filet de dépannage uniquement. Plafond global journalier d'envois (300) en plus
   des limites du contrat, pour protéger la réputation de la boîte.

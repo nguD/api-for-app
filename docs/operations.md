@@ -229,27 +229,38 @@ qu'une nouvelle donnée est collectée, qu'un service tiers est ajouté ou qu'un
 
 ### Authentification e-mail (v2.0) — variables et DNS
 
+**État DNS actuel de `ahua.fr` (vérifié)** : messagerie chez **Gandi**, pas IONOS.
+- MX : `spool.mail.gandi.net` (10), `fb.mail.gandi.net` (50)
+- SPF : `v=spf1 include:_mailcust.gandi.net ?all` (un seul TXT SPF — à ne pas dupliquer)
+- DMARC : `v=DMARC1; p=none; pct=100;`
+- DKIM : aucun sélecteur courant trouvé (à activer dans Gandi)
+
+Donc : créer / utiliser la boîte **`no-reply@ahua.fr` chez Gandi**, et envoyer via SMTP Gandi.
+Ne passez PAS par `smtp.ionos.fr` tant que les MX restent chez Gandi (sinon SPF/DKIM incohérents, spam).
+
 Sur le VPS, dans `/srv/projects/mosaik/.env` (jamais coller de mots de passe dans un chat) :
 
 1. `AUTH_SECRET` : `openssl rand -hex 32` puis `scripts/set-secret.sh mosaik AUTH_SECRET`
-2. SMTP IONOS (recommandé) :
+2. SMTP Gandi :
    - `MAIL_DRIVER=smtp`
-   - `SMTP_HOST=smtp.ionos.fr` / `SMTP_PORT=587`
-   - `SMTP_USER=` adresse de la boîte (ex. `noreply@ahua.fr`)
+   - `SMTP_HOST=mail.gandi.net` / `SMTP_PORT=587`
+   - `SMTP_USER=no-reply@ahua.fr`
    - `SMTP_PASSWORD=` via `scripts/set-secret.sh mosaik SMTP_PASSWORD`
-   - `MAIL_FROM=Mosaïk <noreply@ahua.fr>` (doit être la boîte ou un alias autorisé)
-   - `MAIL_PROVIDER_NAME=IONOS`
-3. `AUTH_REQUIRED=true` (défaut). Mettre `false` seulement pour dépanner (réouvre l'ancien mode non sécurisé).
+   - `MAIL_FROM=Mosaïk <no-reply@ahua.fr>`
+   - `MAIL_REPLY_TO=contact@ahua.fr` (optionnel ; absent = pas d'en-tête Reply-To)
+   - `MAIL_PROVIDER_NAME=Gandi`
+3. `AUTH_REQUIRED=true` (défaut).
 4. Puis : `cd /srv/projects/mosaik && docker compose up -d --force-recreate`
 
-**DNS (domaine `ahua.fr` chez Gandi)** — sans ça, les codes arrivent en spam ou n'arrivent pas :
+**Créer la boîte** (si elle n'existe pas) : Gandi → domaine `ahua.fr` → E-mails → créer `no-reply@ahua.fr` (boîte ou alias vers une boîte existante ; pour SMTP authentifié une **boîte avec mot de passe** est plus simple qu'un alias).
 
-| Type | Nom | Valeur | Rôle |
-|---|---|---|---|
-| MX | `@` | selon IONOS (souvent `mx00.ionos.fr` / `mx01.ionos.fr`, priorité 10/20) | réception de la boîte |
-| TXT | `@` | `v=spf1 include:_spf.perfora.net include:_spf.kundenserver.de ~all` | SPF IONOS (expéditeur autorisé) |
-| TXT | `s1-ionos._domainkey` (ou le sélecteur affiché dans le panneau IONOS → E-mail → DKIM) | clé publique DKIM fournie par IONOS | signature des messages |
-| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:contact@ahua.fr; adkim=s; aspf=s` | politique DMARC (commencer par `p=none`, passer à `quarantine` quand les rapports sont propres) |
+**DNS à ajouter / modifier (ne rien casser)** :
 
-Activer DKIM dans le panneau IONOS pour la boîte, puis recopier **exactement** le nom et la valeur TXT affichés (le sélecteur peut différer).
-Après modification DNS, attendre la propagation (souvent quelques minutes à quelques heures), puis tester avec un vrai envoi.
+| Action | Type | Nom | Valeur | Notes |
+|---|---|---|---|---|
+| **Garder** (déjà là) | MX | `@` | Gandi (`spool` / `fb`) | Ne pas remplacer par IONOS |
+| **Modifier** (fusion, un seul SPF) | TXT | `@` | `v=spf1 include:_mailcust.gandi.net ~all` | Remplace l'existant. `~all` (softfail) plutôt que `?all` (neutre) : un peu mieux contre l'usurpation. **Ne créez pas un 2e TXT SPF.** |
+| **Ajouter** | TXT | sélecteur DKIM Gandi (ex. `gm1._domainkey` — prendre le nom exact dans Gandi → DKIM) | clé publique affichée par Gandi | Activez DKIM dans le panneau, puis copiez le TXT |
+| **Modifier** (optionnel) | TXT | `_dmarc` | `v=DMARC1; p=none; pct=100; rua=mailto:contact@ahua.fr; adkim=s; aspf=s` | Remplace l'actuel. Gardez `p=none` tant que DKIM/SPF sont validés, puis `quarantine` |
+
+Après DNS + boîte : attendre la propagation, puis tester un envoi réel.
