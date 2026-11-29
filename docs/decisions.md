@@ -195,3 +195,5 @@ Détail d'usage dans `docs/operations.md`. Décisions :
   les sous-traitants ; `MAIL_DRIVER=log` interdit en production. Rupture assumée pour `/profile*` : l'appli n'est pas
   encore publiée. `AUTH_REQUIRED=false` = filet de dépannage uniquement. Plafond global journalier d'envois (300) en plus
   des limites du contrat, pour protéger la réputation de la boîte.
+- **Publicité AdMob (v2.1, page seulement)** : monétisation côté appli ; aucun AAID ni événement pub stocké par l'API. La page
+  `/confidentialite` et la fiche Play doivent le dire ; le contrat `/api/v1` ne change pas.

@@ -177,6 +177,7 @@ Play et le RGPD.
 - Conservation limitée : un profil sans nouvelle partie enregistrée depuis 24 mois est supprimé automatiquement avec ses résultats (tâche interne, aucun effet sur le contrat). `DELETE /profile` et `DELETE /profile/results/{client_id}` restent disponibles à tout moment. L'horloge est la colonne `profiles.last_result_at` (date de la dernière **nouvelle** partie enregistrée) : supprimer une partie, même la dernière, ne la fait jamais reculer, et un renvoi idempotent ne la fait pas avancer.
 - Sauvegarde quotidienne de la base du serveur (les résultats n'existent nulle part ailleurs une fois l'email lié).
 - Politique de confidentialité publiée : `GET https://api.mosaik.ahua.fr/confidentialite` (page HTML publique, hors `/api/v1`, aucun JSON, aucune authentification). C'est l'URL à renseigner dans la fiche Google Play et à lier depuis l'écran de consentement de l'appli.
+- **Publicité (appli)** : l'appli Android utilise Google AdMob (consentement UMP en EEE/UK/CH). La page `/confidentialite` décrit pubs + e-mail + jeton. **Aucun changement de contrat API** : pas de route analytics, pas de stockage d'AAID côté serveur.
 
 ## Historique
 
@@ -187,3 +188,4 @@ Play et le RGPD.
 | v1.2 | 28 novembre 2026 | Page publique `GET /confidentialite` (politique de confidentialité, HTML). Aucune route `/api/v1` ni format modifié. |
 | v1.3 | 29 novembre 2026 | **Route ajoutée** : `DELETE /profile/results/{client_id}` (suppression d'une seule partie, `204` idempotent). Aucun format existant modifié. Colonne `profiles.last_result_at` (migration 0002, additive) : l'horloge de conservation de 24 mois ne dépend plus des résultats existants. La page `/confidentialite` ne mentionne plus Google Fonts. |
 | v2.0 | 29 novembre 2026 | **Authentification par code e-mail + jeton d'appareil** : `POST /profile/code`, `POST /profile/verify`, `DELETE /profile/session`. Routes `/profile*` protégées par `Authorization: Bearer` (**rupture** pour les anciennes versions de l'appli). `PUT /profile` → 410. Tables `auth_codes` / `profile_tokens` (migration 0003). `/themes*` inchangé. |
+| v2.1 | 29 novembre 2026 | Politique de confidentialité : publicité AdMob + consentement UMP ; polices embarquées (pas de Google Fonts) ; expéditeur des codes `no-reply@ahua.fr`. **Aucun format `/api/v1` modifié.** |

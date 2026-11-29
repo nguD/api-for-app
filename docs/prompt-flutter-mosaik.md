@@ -39,4 +39,6 @@
 > - Le score est recalculé par le serveur : l'appli peut afficher le sien tout de suite, mais celui du serveur fait foi
 >   après synchronisation.
 > - Ne mets jamais d'email dans les logs ni dans l'URL.
-> - Avant publication Google Play : politique de confidentialité en ligne (email collecté, finalité, durée, suppression).
+> - Avant publication Google Play : politique de confidentialité en ligne (`https://api.mosaik.ahua.fr/confidentialite`).
+> - Fiche Play « Sécurité des données » : déclarer **e-mail** + **activité dans l'appli** (résultats) collectés par *votre* service,
+>   et **Publicité** + **Identifiant publicitaire** collectés par **AdMob / Google** (pas par l'API). Pas d'analytics maison.
